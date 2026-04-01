@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Command Center</title>
+    <style>
+        :root { --bg: #0b0e14; --sidebar: #161925; --accent: #00d1ff; --text: #e1e1e1; --btn: #2ecc71; }
+        body { background: var(--bg); color: var(--text); font-family: sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; touch-action: none; flex-direction: row-reverse; }
+        #desktop { flex: 1; position: relative; background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px); background-size: 50px 50px; }
+        #file-manager { width: 280px; background: var(--sidebar); border-right: 2px solid #25283d; padding: 20px; display: flex; flex-direction: column; }
+        #drawer-list { flex: 1; overflow-y: auto; }
+        .drawer-item { padding: 15px; background: #25283d; margin-bottom: 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+        .icon { width: 100px; height: 110px; position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 5; }
+        .icon-box { width: 65px; height: 65px; background: #1f2235; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 30px; border: 1px solid #444; pointer-events: none; }
+        .label { font-size: 13px; margin-top: 8px; text-align: center; pointer-events: none; }
+        .btn-add { background: var(--btn); color: white; border: none; padding: 15px; border-radius: 10px; margin-top: 15px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div id="desktop"></div>
+    <div id="file-manager">
+        <h3 style="margin-top:0; font-size:14px; color:var(--accent);">STORAGE</h3>
+        <div id="drawer-list"></div>
+        <button class="btn-add" onclick="add()">+ ADD PAGE</button>
+    </div>
+
+    <script>
+        let active = null, startX, startY;
+
+        document.addEventListener('pointerdown', e => {
+            const t = e.target.closest('.icon');
+            if(t) { active = t; startX = e.clientX - t.offsetLeft; startY = e.clientY - t.offsetTop; t.style.zIndex = 1000; }
+        });
+        document.addEventListener('pointermove', e => {
+            if(active) { active.style.left = (e.clientX - startX)+'px'; active.style.top = (e.clientY - startY)+'px'; }
+        });
+        document.addEventListener('pointerup', () => { if(active){ active.style.zIndex = 5; active = null; save(); } });
+
+        function spawn(n, u, i, x='40px', y='40px', s=true) {
+            const div = document.createElement('div');
+            div.className = 'icon'; div.style.left = x; div.style.top = y; div.dataset.url = u;
+            div.innerHTML = `<div class="icon-box">${i}</div><div class="label">${n}</div>`;
+            div.onclick = () => { if(!active) window.location.href = u; };
+            document.getElementById('desktop').appendChild(div);
+            if(s) save();
+        }
+
+        function add(n, u, i, s=true) {
+            const name = n || prompt("Name:"), url = u || prompt("URL:"), icon = i || prompt("Emoji:");
+            if(name && url) {
+                const item = document.createElement('div');
+                item.className = 'drawer-item';
+                item.onclick = () => spawn(name, url, icon || '🔗');
+                item.innerHTML = (icon || '🔗') + ' ' + name;
+                document.getElementById('drawer-list').appendChild(item);
+                if(s) save();
+            }
+        }
+
+        function save() {
+            const icons = Array.from(document.querySelectorAll('.icon')).map(i => ({
+                n: i.querySelector('.label').innerText, u: i.dataset.url, i: i.querySelector('.icon-box').innerText, x: i.style.left, y: i.style.top
+            }));
+            const drawer = Array.from(document.getElementById('drawer-list').children).map(d => {
+                const parts = d.innerText.split(' ');
+                return { i: parts[0], n: parts.slice(1).join(' ') };
+            });
+            localStorage.setItem('cc_icons', JSON.stringify(icons));
+            localStorage.setItem('cc_drawer', JSON.stringify(drawer));
+        }
+
+        window.onload = () => {
+            const si = JSON.parse(localStorage.getItem('cc_icons') || '[]');
+            const sd = JSON.parse(localStorage.getItem('cc_drawer') || '[]');
+            si.forEach(d => spawn(d.n, d.u, d.i, d.x, d.y, false));
+            if(sd.length) sd.forEach(d => add(d.n, "https://", d.i, false));
+            else { add('Google', 'https://google.com', '🔍', false); add('YT MP3', 'https://ytmp3.nu', '🎵', false); }
+        };
+    </script>
+</body>
+</html>
